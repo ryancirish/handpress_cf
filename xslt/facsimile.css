@@ -765,3 +765,12 @@ html[data-digital="glitch"] .leaf::after {
   background: repeating-linear-gradient(0deg, rgba(18,20,26,.07) 0 1px,
                                         transparent 1px 3px);
 }
+
+/* The lightly corrupted file: the same failure at a tenth the severity.
+   Scanlines fainter to match; the tearing in the filter is a shiver. */
+html[data-digital="glitch-light"] .leaf { filter: url(#hp-glitch-light); position: relative; }
+html[data-digital="glitch-light"] .leaf::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(18,20,26,.03) 0 1px,
+                                        transparent 1px 3px);
+}

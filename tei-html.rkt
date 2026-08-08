@@ -933,10 +933,11 @@
 ;; SVG filters rather than a canvas: they travel inside the page the way the
 ;; stylesheet does, and they cost nothing until a medium is chosen.
 (define digital-media
-  '(("scan"      . "a flatbed scan")
-    ("microfilm" . "the microfilm")
-    ("photocopy" . "a photocopy of the microfilm")
-    ("glitch"    . "a corrupted file")))
+  '(("scan"         . "a flatbed scan")
+    ("microfilm"    . "the microfilm")
+    ("photocopy"    . "a photocopy of the microfilm")
+    ("glitch"       . "a corrupted file")
+    ("glitch-light" . "a corrupted file, lightly")))
 
 (define (digital-picker digital)
   (string-append
@@ -966,6 +967,13 @@
    "<option value=\"Baskerville,serif\">Baskerville</option>"
    "<option value=\"&quot;Iowan Old Style&quot;,serif\">Iowan Old Style</option>"
    "<option value=\"Georgia,serif\">Georgia</option>"
+   ;; The monospace pair is the furthest the picker reaches from the type
+   ;; being simulated: a fount whose every sort is the same set width is the
+   ;; one thing no early house ever owned, and it overruns the compositor's
+   ;; positions constantly -- which is the disagreement the picker exists to
+   ;; let a reader see.
+   "<option value=\"ui-monospace,&quot;SF Mono&quot;,Menlo,Consolas,monospace\">the terminal</option>"
+   "<option value=\"&quot;Courier New&quot;,Courier,monospace\">Courier</option>"
    "</select></label>"))
 
 ;; The media themselves. Each filter reads the drawn leaf and returns what the
@@ -1020,6 +1028,18 @@
    "<feFuncG type=\"discrete\" tableValues=\"0 .14 .29 .43 .57 .71 .86 1\"/>"
    "<feFuncB type=\"discrete\" tableValues=\"0 .14 .29 .43 .57 .71 .86 1\"/>"
    "</feComponentTransfer>"
+   "</filter>"
+   ;; The same file, corrupted lightly: the tearing shrunk to a shiver, the
+   ;; fringing to half a pixel, and the codec left out. The page stays
+   ;; readable; the reader only suspects.
+   "<filter id=\"hp-glitch-light\" x=\"-2%\" y=\"-2%\" width=\"104%\" height=\"104%\">"
+   "<feTurbulence type=\"turbulence\" baseFrequency=\"0.001 0.08\" numOctaves=\"1\" seed=\"11\" result=\"tear\"/>"
+   "<feDisplacementMap in=\"SourceGraphic\" in2=\"tear\" scale=\"2.5\" xChannelSelector=\"R\" yChannelSelector=\"A\" result=\"torn\"/>"
+   "<feColorMatrix in=\"torn\" type=\"matrix\" values=\"1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0\" result=\"r\"/>"
+   "<feOffset in=\"r\" dx=\".5\" dy=\"0\" result=\"roff\"/>"
+   "<feColorMatrix in=\"torn\" type=\"matrix\" values=\"0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0\" result=\"gb\"/>"
+   "<feOffset in=\"gb\" dx=\"-.5\" dy=\"0\" result=\"gboff\"/>"
+   "<feBlend in=\"roff\" in2=\"gboff\" mode=\"screen\"/>"
    "</filter>"
    "</defs></svg>\n"))
 

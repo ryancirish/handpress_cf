@@ -469,9 +469,9 @@
      [("--modern-spelling") "show the same setting in modern spelling"
       (set! modern-spelling? #t)]
      [("--html") "also write an HTML facsimile, rendered from the TEI" (set! html? #t)]
-     [("--digital") d "medium the HTML facsimile opens under: scan | microfilm | photocopy | glitch. The picker in the page can always change it; the leaves under it never do"
-      (unless (member d '("scan" "microfilm" "photocopy" "glitch"))
-        (error 'handpress "no such medium: ~a (scan | microfilm | photocopy | glitch)" d))
+     [("--digital") d "medium the HTML facsimile opens under: scan | microfilm | photocopy | glitch | glitch-light. The picker in the page can always change it; the leaves under it never do"
+      (unless (member d '("scan" "microfilm" "photocopy" "glitch" "glitch-light"))
+        (error 'handpress "no such medium: ~a (scan | microfilm | photocopy | glitch | glitch-light)" d))
       (set! digital d)]
      [("--tei") "also write a TEI P5 encoding" (set! tei? #t)]
      [("--xslt") "also write a plain reading text via the XSLT" (set! xslt? #t)]
