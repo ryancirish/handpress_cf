@@ -774,3 +774,27 @@ html[data-digital="glitch-light"] .leaf::after {
   background: repeating-linear-gradient(0deg, rgba(18,20,26,.03) 0 1px,
                                         transparent 1px 3px);
 }
+
+/* Fainter still: sub-pixel fringing, a displacement under a pixel, and the
+   scanlines nearly gone. */
+html[data-digital="glitch-faint"] .leaf { filter: url(#hp-glitch-faint); position: relative; }
+html[data-digital="glitch-faint"] .leaf::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(18,20,26,.02) 0 1px,
+                                        transparent 1px 3px);
+}
+
+/* The scan of that file -- glass first, corruption after, which is the order
+   the CSS filter list applies them in. The leaves keep the scan's crooked
+   lie on the glass. */
+html[data-digital="scan-glitch-faint"] .leaf {
+  filter: saturate(.82) contrast(1.05) blur(.3px) url(#hp-glitch-faint);
+  position: relative;
+}
+html[data-digital="scan-glitch-faint"] .opening:nth-of-type(odd) .leaf  { transform: rotate(.25deg); }
+html[data-digital="scan-glitch-faint"] .opening:nth-of-type(even) .leaf { transform: rotate(-.2deg); }
+html[data-digital="scan-glitch-faint"] .leaf::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(18,20,26,.02) 0 1px,
+                                        transparent 1px 3px);
+}

@@ -933,11 +933,13 @@
 ;; SVG filters rather than a canvas: they travel inside the page the way the
 ;; stylesheet does, and they cost nothing until a medium is chosen.
 (define digital-media
-  '(("scan"         . "a flatbed scan")
-    ("microfilm"    . "the microfilm")
-    ("photocopy"    . "a photocopy of the microfilm")
-    ("glitch"       . "a corrupted file")
-    ("glitch-light" . "a corrupted file, lightly")))
+  '(("scan"             . "a flatbed scan")
+    ("microfilm"        . "the microfilm")
+    ("photocopy"        . "a photocopy of the microfilm")
+    ("glitch"           . "a corrupted file")
+    ("glitch-light"     . "a corrupted file, lightly")
+    ("glitch-faint"     . "a corrupted file, faintly")
+    ("scan-glitch-faint" . "a flatbed scan, faintly corrupted")))
 
 (define (digital-picker digital)
   (string-append
@@ -1039,6 +1041,19 @@
    "<feOffset in=\"r\" dx=\".5\" dy=\"0\" result=\"roff\"/>"
    "<feColorMatrix in=\"torn\" type=\"matrix\" values=\"0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0\" result=\"gb\"/>"
    "<feOffset in=\"gb\" dx=\"-.5\" dy=\"0\" result=\"gboff\"/>"
+   "<feBlend in=\"roff\" in2=\"gboff\" mode=\"screen\"/>"
+   "</filter>"
+   ;; Fainter still: the displacement under a pixel, the fringing under half
+   ;; of one. The eye reads nothing in particular being wrong, which is the
+   ;; most a well-kept file ever admits to. Also the corruption half of the
+   ;; combined scan medium below, whose scanner optics are plain CSS.
+   "<filter id=\"hp-glitch-faint\" x=\"-1%\" y=\"-1%\" width=\"102%\" height=\"102%\">"
+   "<feTurbulence type=\"turbulence\" baseFrequency=\"0.001 0.05\" numOctaves=\"1\" seed=\"17\" result=\"tear\"/>"
+   "<feDisplacementMap in=\"SourceGraphic\" in2=\"tear\" scale=\"1.2\" xChannelSelector=\"R\" yChannelSelector=\"A\" result=\"torn\"/>"
+   "<feColorMatrix in=\"torn\" type=\"matrix\" values=\"1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0\" result=\"r\"/>"
+   "<feOffset in=\"r\" dx=\".25\" dy=\"0\" result=\"roff\"/>"
+   "<feColorMatrix in=\"torn\" type=\"matrix\" values=\"0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0\" result=\"gb\"/>"
+   "<feOffset in=\"gb\" dx=\"-.25\" dy=\"0\" result=\"gboff\"/>"
    "<feBlend in=\"roff\" in2=\"gboff\" mode=\"screen\"/>"
    "</filter>"
    "</defs></svg>\n"))
