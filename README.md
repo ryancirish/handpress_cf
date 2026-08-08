@@ -64,6 +64,16 @@ conjugate pairs arced together, so a cancel shows you which leaf comes loose whe
 another is cut out. **The evidence** is the counts. **The copies** is how each
 made-up copy was sewn and what the binder got wrong.
 
+Beside the copy picker in the masthead stand two more ways of looking that
+change nothing looked at. **Seen through** interposes a digital medium between
+the reader and the leaves — a flatbed scan, the microfilm, a photocopy of the
+microfilm, a corrupted file — because nearly every early book anyone actually
+reads is read through one of them (`--digital` chooses one from the command
+line). **Drawn in** changes the face the glyphs are drawn in; the word
+*positions* are the compositor's and stay put, so a wide modern face drawing
+past the measure is the face disagreeing with the type, shown rather than
+hidden.
+
 ## Quick start
 
 ### 1. Install Racket
@@ -294,6 +304,7 @@ the fount, perfectly labelled.
 | `--font-file` | a fount to embed beside the page — `.woff2`, `.ttf`, `.otf` |
 | `--fit` | set width of that face against the body; re-derive it when the face changes |
 | `--html` | HTML facsimile built from the TEI |
+| `--digital` | medium the HTML facsimile opens under: `scan`, `microfilm`, `photocopy` or `glitch`. Presentation only — SVG filters over the drawn leaves, switchable from a picker in the page. The TEI, the report and every count are untouched, which is the licence for having it. |
 | `--tei` | TEI P5 encoding |
 | `--xslt` | write the TEI and transform it to HTML |
 | `--layout` | `opening` (verso \| recto, as bound) or `leaf` |

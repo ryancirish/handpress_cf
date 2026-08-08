@@ -920,8 +920,112 @@
 ;; So the limit belongs here, at the one place that turns pages into a page.
 ;; The book is still printed whole, still collated whole, and the report and
 ;; the TEI still describe all of it: this draws the first N leaves of it.
+
+;; ---- seen through a digital medium ----------------------------------------
+;;
+;; Presentation, not simulation. The TEI records what the press did; a medium
+;; records only what stands between the reader and the leaves -- the flatbed
+;; scanner, the microfilm camera, the copier, the broken decoder. Nearly every
+;; early book anyone actually reads is read through one of these, so the
+;; facsimile can be too. Switching medium never touches a count, which is why
+;; the pickers live in the masthead beside the copy picker and not in the file.
+;;
+;; SVG filters rather than a canvas: they travel inside the page the way the
+;; stylesheet does, and they cost nothing until a medium is chosen.
+(define digital-media
+  '(("scan"      . "a flatbed scan")
+    ("microfilm" . "the microfilm")
+    ("photocopy" . "a photocopy of the microfilm")
+    ("glitch"    . "a corrupted file")))
+
+(define (digital-picker digital)
+  (string-append
+   "<label class=\"witpick digipick\">seen through <select id=\"digital\">"
+   "<option value=\"\">the leaves themselves</option>"
+   (apply string-append
+          (for/list ([m (in-list digital-media)])
+            (format "<option value=\"~a\"~a>~a</option>"
+                    (car m)
+                    (if (equal? digital (car m)) " selected" "")
+                    (cdr m))))
+   "</select></label>"))
+
+;; Faces the reader may have installed, named without being fetched, so the
+;; page stays self-contained. Junicode first: it is the face the set widths
+;; were calibrated against (see the stylesheet). A wide modern face will draw
+;; words past the measure -- that is the face disagreeing with the compositor's
+;; positions, and seeing it happen is the point of offering the choice.
+(define font-picker
+  (string-append
+   "<label class=\"witpick fontpick\">drawn in <select id=\"fontpick\">"
+   "<option value=\"\">the fount as configured</option>"
+   "<option value=\"&quot;Junicode&quot;,serif\">Junicode</option>"
+   "<option value=\"&quot;IM Fell English&quot;,serif\">IM Fell English</option>"
+   "<option value=\"&quot;EB Garamond&quot;,serif\">EB Garamond</option>"
+   "<option value=\"&quot;Hoefler Text&quot;,serif\">Hoefler Text</option>"
+   "<option value=\"Baskerville,serif\">Baskerville</option>"
+   "<option value=\"&quot;Iowan Old Style&quot;,serif\">Iowan Old Style</option>"
+   "<option value=\"Georgia,serif\">Georgia</option>"
+   "</select></label>"))
+
+;; The media themselves. Each filter reads the drawn leaf and returns what the
+;; apparatus in question would have made of it; the tuning is by eye against
+;; the genre it imitates, not against a measured instrument, and says so here
+;; rather than pretending otherwise.
+(define digital-filter-defs
+  (string-append
+   "<svg class=\"fxdefs\" width=\"0\" height=\"0\" aria-hidden=\"true\"><defs>"
+   ;; The microfilm: bitonal. A steep linear transfer stands in for the
+   ;; thresholding of a high-contrast negative, and sparse dark specks for
+   ;; the dust photographed along with the page.
+   "<filter id=\"hp-microfilm\">"
+   "<feColorMatrix in=\"SourceGraphic\" type=\"saturate\" values=\"0\" result=\"g\"/>"
+   "<feComponentTransfer in=\"g\" result=\"bw\">"
+   "<feFuncR type=\"linear\" slope=\"7\" intercept=\"-2.8\"/>"
+   "<feFuncG type=\"linear\" slope=\"7\" intercept=\"-2.8\"/>"
+   "<feFuncB type=\"linear\" slope=\"7\" intercept=\"-2.8\"/>"
+   "</feComponentTransfer>"
+   "<feTurbulence type=\"fractalNoise\" baseFrequency=\"0.7\" numOctaves=\"2\" seed=\"9\" result=\"n\"/>"
+   "<feColorMatrix in=\"n\" type=\"matrix\" values=\"0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  6 0 0 0 -3.4\" result=\"sp\"/>"
+   "<feFlood flood-color=\"#141210\" result=\"inkf\"/>"
+   "<feComposite in=\"inkf\" in2=\"sp\" operator=\"in\" result=\"specks\"/>"
+   "<feMerge><feMergeNode in=\"bw\"/><feMergeNode in=\"specks\"/></feMerge>"
+   "</filter>"
+   ;; The photocopy: grey crushed towards black and white but not to them,
+   ;; and toner grain multiplied over everything.
+   "<filter id=\"hp-photocopy\">"
+   "<feColorMatrix in=\"SourceGraphic\" type=\"saturate\" values=\"0\" result=\"g\"/>"
+   "<feComponentTransfer in=\"g\" result=\"hard\">"
+   "<feFuncR type=\"linear\" slope=\"2.6\" intercept=\"-0.75\"/>"
+   "<feFuncG type=\"linear\" slope=\"2.6\" intercept=\"-0.75\"/>"
+   "<feFuncB type=\"linear\" slope=\"2.6\" intercept=\"-0.75\"/>"
+   "</feComponentTransfer>"
+   "<feTurbulence type=\"fractalNoise\" baseFrequency=\"0.9\" numOctaves=\"2\" seed=\"4\" result=\"n\"/>"
+   "<feColorMatrix in=\"n\" type=\"matrix\" values=\"0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .35 0\" result=\"tone\"/>"
+   "<feBlend in=\"hard\" in2=\"tone\" mode=\"multiply\"/>"
+   "</filter>"
+   ;; The corrupted file: rows displaced by a band-shaped turbulence (the
+   ;; tearing), the red channel pulled one way and the rest the other (the
+   ;; fringing), and the result quantised to eight levels (the codec).
+   "<filter id=\"hp-glitch\" x=\"-4%\" y=\"-4%\" width=\"108%\" height=\"108%\">"
+   "<feTurbulence type=\"turbulence\" baseFrequency=\"0.001 0.12\" numOctaves=\"1\" seed=\"5\" result=\"tear\"/>"
+   "<feDisplacementMap in=\"SourceGraphic\" in2=\"tear\" scale=\"9\" xChannelSelector=\"R\" yChannelSelector=\"A\" result=\"torn\"/>"
+   "<feColorMatrix in=\"torn\" type=\"matrix\" values=\"1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0\" result=\"r\"/>"
+   "<feOffset in=\"r\" dx=\"1.6\" dy=\"0\" result=\"roff\"/>"
+   "<feColorMatrix in=\"torn\" type=\"matrix\" values=\"0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0\" result=\"gb\"/>"
+   "<feOffset in=\"gb\" dx=\"-1.6\" dy=\"0\" result=\"gboff\"/>"
+   "<feBlend in=\"roff\" in2=\"gboff\" mode=\"screen\" result=\"split\"/>"
+   "<feComponentTransfer in=\"split\">"
+   "<feFuncR type=\"discrete\" tableValues=\"0 .14 .29 .43 .57 .71 .86 1\"/>"
+   "<feFuncG type=\"discrete\" tableValues=\"0 .14 .29 .43 .57 .71 .86 1\"/>"
+   "<feFuncB type=\"discrete\" tableValues=\"0 .14 .29 .43 .57 .71 .86 1\"/>"
+   "</feComponentTransfer>"
+   "</filter>"
+   "</defs></svg>\n"))
+
 (define (tei->html doc #:lede [lede ""] #:witness [witness "copya"]
                    #:face [face #f] #:font-file [font-file #f] #:fit [fit #f]
+                   #:digital [digital #f]
                    #:pages [page-limit 0])
   (current-witness witness)
   (define root (document-element doc))
@@ -1012,11 +1116,19 @@
                (cons (format "<div class=\"opening\">~a</div>" (cdr (car ps)))
                      out))])))
   (string-append
-   "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\n"
+   "<!doctype html>\n"
+   ;; The medium chosen on the command line is on the root before any script
+   ;; runs, so the page never flashes bare leaves at a reader who asked for
+   ;; the microfilm.
+   (if digital
+       (format "<html lang=\"en\" data-digital=\"~a\">" digital)
+       "<html lang=\"en\">")
+   "<head><meta charset=\"utf-8\">\n"
    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
    "<title>" (esc title) "</title><style>" (facsimile-stylesheet)
    (font-css face font-file fit)
    "</style></head>\n<body>\n"
+   digital-filter-defs
    ;; A masthead that stays put, because in a book of sixty leaves the title and
    ;; the collation are wanted at the foot as much as at the head.
    "<header class=\"masthead\"><div class=\"mh\">"
@@ -1052,6 +1164,11 @@
    ;; variant divides the edition, and with 1,200 copies there are as many
    ;; different books as there are combinations of corrected formes. The file
    ;; already holds all of them; this is how you look at one.
+   ;; The pickers change how the leaves are looked at, never what the file
+   ;; records: which copy is open, what medium stands between the reader and
+   ;; the page, and what face the glyphs are drawn in. All three are the
+   ;; reader's business, so they live here and not in the TEI.
+   "<div class=\"pickers\">"
    (if (< (length wit-ids) 2)
        ""
        (string-append
@@ -1062,6 +1179,9 @@
                          (esc c) (if (string=? c witness) " selected" "")
                          (esc c))))
         "</select></label>"))
+   (digital-picker digital)
+   font-picker
+   "</div>"
    "</header>\n"
    (format "<div class=\"wrap\"~a>\n" (leaf-vars hdr))
 
@@ -1116,10 +1236,12 @@
 
 (define (tei-file->html path #:lede [lede ""] #:witness [witness "copya"]
                         #:face [face #f] #:font-file [font-file #f] #:fit [fit #f]
+                        #:digital [digital #f]
                         #:pages [pages 0])
   (tei->html (read-xml (open-input-string (file->string path)))
              #:lede lede #:witness witness
-             #:face face #:font-file font-file #:fit fit #:pages pages))
+             #:face face #:font-file font-file #:fit fit
+             #:digital digital #:pages pages))
 
 ;; The stylesheet as it is actually served: the hand-written layout, plus the
 ;; departure marks generated from the vocabulary. Both renderings use this, and
@@ -1154,6 +1276,17 @@
   (check-true (regexp-match? #px"Bibliographical description" html) "the description")
   (check-true (regexp-match? #px"What the run came to" html) "the statistics")
   (check-true (regexp-match? #px"Departures from copy" html) "the key")
+
+  ;; The viewing pickers and the filters they select between are part of the
+  ;; page, not fetched -- the self-containment check above already holds them
+  ;; to that.
+  (check-true (regexp-match? #px"id=\"digital\"" html) "the medium picker")
+  (check-true (regexp-match? #px"id=\"fontpick\"" html) "the face picker")
+  (check-true (regexp-match? #px"hp-microfilm" html) "the filters travel with the page")
+  (check-true (regexp-match? #px"data-digital=\"glitch\""
+                             (tei->html (read-xml (open-input-string x))
+                                        #:digital "glitch"))
+              "the medium chosen at the command line is on the root")
 
   ;; The key is generated from the declared taxonomy, so it must name a
   ;; category that only exists there.

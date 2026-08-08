@@ -67,6 +67,11 @@
                        #:face [face #f]
                        #:font-file [font-file #f]
                        #:fit [fit #f]
+                       ;; The digital medium the HTML facsimile opens under:
+                       ;; scan, microfilm, photocopy or glitch. A default for
+                       ;; the picker in the page, which can always change it --
+                       ;; view-side only, so nothing printed or counted moves.
+                       #:digital [digital #f]
                        ;; Bound as `sheet-name', not `paper-name': the latter
                        ;; is paper.rkt's own accessor, and shadowing it here
                        ;; turned (paper-name (book-paper b)) into an attempt to
@@ -304,6 +309,7 @@
                #:witness witness
                #:face face #:font-file font-file
                #:fit (and fit (string->number fit))
+               #:digital digital
                ;; `--pages' truncated the terminal render and nothing else, so
                ;; there was no way at all to ask for a facsimile of part of a
                ;; book -- and on the Folio the facsimile is 79 MB and three and
@@ -336,6 +342,7 @@
   (define face #f)
   (define font-file #f)
   (define fit #f)
+  (define digital #f)
   (define comps "A,B")
   (define order "formes")
   (define kind 'auto)
@@ -462,6 +469,10 @@
      [("--modern-spelling") "show the same setting in modern spelling"
       (set! modern-spelling? #t)]
      [("--html") "also write an HTML facsimile, rendered from the TEI" (set! html? #t)]
+     [("--digital") d "medium the HTML facsimile opens under: scan | microfilm | photocopy | glitch. The picker in the page can always change it; the leaves under it never do"
+      (unless (member d '("scan" "microfilm" "photocopy" "glitch"))
+        (error 'handpress "no such medium: ~a (scan | microfilm | photocopy | glitch)" d))
+      (set! digital d)]
      [("--tei") "also write a TEI P5 encoding" (set! tei? #t)]
      [("--xslt") "also write a plain reading text via the XSLT" (set! xslt? #t)]
      [("--witness") w "which made-up copy the XSLT should show (copya, copyb...)"
@@ -474,6 +485,7 @@
   (void (run-handpress input
                        #:out out-dir #:fmt-name fmt-name #:paper-name sheet-name
                        #:face face #:font-file font-file #:fit fit
+                       #:digital digital
                        #:compositors comps
                        #:order order #:kind kind #:seed seed #:copies copies
                        #:case-scale case-scale #:cast-off cast-off

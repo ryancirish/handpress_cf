@@ -267,11 +267,53 @@
     showCopy(sel.value);
   }
 
+  /* ---- seen through, drawn in ---------------------------------------- */
+  /* Two more ways of looking that change nothing looked at: the medium
+     between the reader and the leaves (a data attribute on the root; the
+     stylesheet and the SVG filters do the rest) and the face the glyphs
+     are drawn in (the --face custom property the stylesheet already
+     consults). Both mirror the copy picker: state lives in the select,
+     applied on load so a value chosen at the command line holds. */
+
+  function digitalPicker() {
+    var sel = $('#digital');
+    if (!sel) return;
+    function apply() {
+      if (sel.value) {
+        document.documentElement.setAttribute('data-digital', sel.value);
+      } else {
+        document.documentElement.removeAttribute('data-digital');
+      }
+    }
+    /* The renderer stamps the root when --digital is given; the select must
+       agree with it before apply() runs, or a reload undoes the flag. */
+    var stamped = document.documentElement.getAttribute('data-digital');
+    if (stamped) sel.value = stamped;
+    sel.addEventListener('change', apply);
+    apply();
+  }
+
+  function fontPicker() {
+    var sel = $('#fontpick');
+    if (!sel) return;
+    function apply() {
+      if (sel.value) {
+        document.documentElement.style.setProperty('--face', sel.value);
+      } else {
+        document.documentElement.style.removeProperty('--face');
+      }
+    }
+    sel.addEventListener('change', apply);
+    apply();
+  }
+
   function init() {
     countMarks();
     trackPosition();
     conjugates();
     witnessPicker();
+    digitalPicker();
+    fontPicker();
   }
 
   if (document.readyState === 'loading') {

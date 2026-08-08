@@ -718,3 +718,50 @@ h2 { font-size: .78rem; letter-spacing: .13em; text-transform: uppercase;
   .quires { gap: 1rem; }
   .counts .barh, .counts .bar { display: none; }
 }
+
+/* ---- seen through: a digital medium over the leaves -----------------------
+
+   Presentation, not simulation. The TEI records what the press did; a medium
+   records what stands between the reader and the page -- the flatbed scanner,
+   the microfilm camera, the copier, the broken decoder. The filters live in
+   an SVG <defs> block written into the page (tei-html.rkt), keyed off a
+   data-digital attribute on the root that the masthead picker sets. Nothing
+   under them ever changes, which is the whole licence for having them.
+
+   The pickers row: the copy picker used to stand alone and push itself to
+   the right; three controls make a row instead. */
+.pickers { display: flex; flex-wrap: wrap; align-items: center;
+           gap: .2rem 1.2rem; max-width: 62rem; margin: .3rem auto 0; }
+.pickers .witpick { margin-left: 0; }
+
+html[data-digital] .leaf { transition: filter .25s ease; }
+
+/* The flatbed scan: the gentlest -- colour a little washed, focus a little
+   soft, and no two leaves laid quite straight on the glass. */
+html[data-digital="scan"] .leaf { filter: saturate(.82) contrast(1.05) blur(.3px); }
+html[data-digital="scan"] .opening:nth-of-type(odd) .leaf  { transform: rotate(.25deg); }
+html[data-digital="scan"] .opening:nth-of-type(even) .leaf { transform: rotate(-.2deg); }
+
+/* The microfilm: bitonal, so the paper must be light and the ink dark
+   whatever theme the reader is in, or the threshold in the filter lands on
+   the wrong side of everything. */
+html[data-digital="microfilm"] .leaf { filter: url(#hp-microfilm);
+                                       background: #efeadf; --ink: #16130f; }
+html[data-digital="microfilm"] .opening:nth-of-type(odd) .leaf  { transform: rotate(-.45deg); }
+html[data-digital="microfilm"] .opening:nth-of-type(even) .leaf { transform: rotate(.3deg) skewX(.15deg); }
+
+/* The photocopy: the same forced paper, grey crushed towards the ends, and
+   the gutter shadow every copied opening carries. */
+html[data-digital="photocopy"] .leaf { filter: url(#hp-photocopy);
+                                       background: #efeadf; --ink: #16130f; }
+html[data-digital="photocopy"] .typepage { box-shadow: inset 0 0 6rem rgba(0,0,0,.28); }
+
+/* The corrupted file: displacement and fringing from the filter, scanlines
+   from here. The pseudo-element sits inside the leaf, so the filter tears
+   the scanlines along with the type, which is as it should be. */
+html[data-digital="glitch"] .leaf { filter: url(#hp-glitch); position: relative; }
+html[data-digital="glitch"] .leaf::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(18,20,26,.07) 0 1px,
+                                        transparent 1px 3px);
+}
