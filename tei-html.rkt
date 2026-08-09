@@ -452,9 +452,18 @@
   ;; would be showing a book that was not printed.
   (define leaf-note (hash-ref notes (string-append leaf "r")
                               (lambda () (hash-ref notes leaf #f))))
+  ;; Which of the ascii-noise tiles this page draws, and at what offset, is
+  ;; its signature's business: hashed from the sig, so the same page noises
+  ;; the same way in every copy and every run, and no two pages need agree.
+  ;; Written whether or not the noise is on -- the attribute is inert until
+  ;; the root carries data-ascii, and a reader turning the noise on should
+  ;; not need the book reset.
+  (define noise-h
+    (for/fold ([h 5381]) ([c (in-string sig)])
+      (modulo (+ (* h 33) (char->integer c)) 1000003)))
   (format (string-append
-           "<div class=\"leaf plate~a\" id=\"pg-~a\" data-leaf=\"~a\" data-sheet=\"~a\" data-forme=\"~a\"\n"
-           "     style=\"--m:~a;--cols:~a;--lines:~a\">\n"
+           "<div class=\"leaf plate~a\" id=\"pg-~a\" data-leaf=\"~a\" data-sheet=\"~a\" data-forme=\"~a\" data-noise=\"~a\"\n"
+           "     style=\"--m:~a;--cols:~a;--lines:~a;--nx:~apx;--ny:~apx\">\n"
            "  <div class=\"tag ~a\">sig. ~a &nbsp;·&nbsp; ~a &nbsp;·&nbsp; Compositor ~a~a~a</div>\n"
            "  <div class=\"unit\"><span data-unit=\"leaf\">leaf ~a</span>"
            "<span data-unit=\"sheet\">sheet ~a</span>"
@@ -487,6 +496,7 @@
                          (if recto? " recto" " verso"))
           (esc sig)
           (esc leaf) (esc sheet) (esc forme)
+          (modulo noise-h 6)
           measure (max 1 (length cols))
           ;; The *declared* lines to the page, not this page's own count. Every
           ;; leaf of a book is the same size; a page with less on it is not a
@@ -496,6 +506,8 @@
           ;; extra <lb> milestone grow taller than its fellows -- 1043px
           ;; against 1020px, which is visible and wrong.
           (if (> lines-per-page 0) lines-per-page n-lines)
+          (modulo (quotient noise-h 6) 260)
+          (modulo (quotient noise-h 1560) 260)
           tag-cls (esc sig) (esc forme) (esc comp) note
           (string-append
            (if prelim?
