@@ -988,6 +988,9 @@
    "<label class=\"witpick fontpick\">drawn in <select id=\"fontpick\">"
    "<option value=\"\">the fount as configured</option>"
    "<option value=\"&quot;Junicode&quot;,serif\">Junicode</option>"
+   ;; The fallback stack's own first choice, named so that a page whose
+   ;; configured fount is something better can still be compared with it.
+   "<option value=\"&quot;Times New Roman&quot;,Times,serif\">Times New Roman</option>"
    "<option value=\"&quot;IM Fell English&quot;,serif\">IM Fell English</option>"
    "<option value=\"&quot;EB Garamond&quot;,serif\">EB Garamond</option>"
    "<option value=\"&quot;Hoefler Text&quot;,serif\">Hoefler Text</option>"
