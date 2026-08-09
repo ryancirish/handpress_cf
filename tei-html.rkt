@@ -28,7 +28,7 @@
 ;;; which language does the walking.
 
 (require racket/list racket/string racket/format racket/math racket/set xml
-         racket/runtime-path racket/file racket/path
+         racket/runtime-path racket/file racket/path net/base64
          "vocabulary.rkt")
 
 (provide tei->html tei-file->html current-witness)
@@ -1071,9 +1071,86 @@
    "</filter>"
    "</defs></svg>\n"))
 
+;; ---- the device -----------------------------------------------------------
+;;
+;; A printer's or publisher's device at the head of the title-page, which is
+;; where McKerrow catalogued hundreds of them. A device was a relief block,
+;; type-high and locked into the forme with the type, so unlike the halftone
+;; the press cannot print, it belongs on this page -- but the simulation knows
+;; nothing of it: no block is inked, worn or counted, and the TEI does not
+;; record it. It is drawn on the facsimile the way the pickers change it,
+;; which is why it lives here and not in book.rkt.
+;;
+;; The block takes the room the compositor left: the run of blank lines at
+;; the head of the title-page column, never less than two. Set in that room
+;; rather than pushed into new room, the page keeps its 38 lines and the PDF
+;; keeps one sheet per leaf.
+
+(define (device-data-uri path)
+  (define ext (string-downcase
+               (bytes->string/utf-8
+                (or (path-get-extension (string->path path)) #".png"))))
+  (define mime
+    (cond [(regexp-match? #rx"svg" ext)  "image/svg+xml"]
+          [(regexp-match? #rx"jpe?g" ext) "image/jpeg"]
+          [(regexp-match? #rx"webp" ext) "image/webp"]
+          [(regexp-match? #rx"gif" ext)  "image/gif"]
+          [else "image/png"]))
+  (format "data:~a;base64,~a" mime
+          (bytes->string/utf-8 (base64-encode (file->bytes path) #""))))
+
+(define empty-tline "<div class=\"tline\"></div>")
+
+;; A device of two lines is a postage stamp; McKerrow's run to a quarter of
+;; the page. Five lines of the measure is the aim, taken first from the blank
+;; lines at the head of the column and the rest from the blank run at its
+;; tail, so the column keeps its 38 lines and every leaf keeps its one sheet.
+;; A page too full to give five gives what it has, and never less than two.
+(define DEVICE-LINES 5)
+
+(define (inject-device page-html uri)
+  (define col-at (regexp-match-positions #px"<div class=\"col\"[^>]*>" page-html))
+  (cond
+    [(not col-at) page-html]
+    [else
+     (define start (cdr (car col-at)))
+     ;; the extent of the first column, by div depth
+     (define col-end
+       (let loop ([depth 1] [pos start])
+         (define m (regexp-match-positions #px"<div\\b|</div>" page-html pos))
+         (cond
+           [(not m) (string-length page-html)]
+           [else
+            (define-values (b e) (values (car (car m)) (cdr (car m))))
+            (define d (if (char=? (string-ref page-html (add1 b)) #\/)
+                          (sub1 depth) (add1 depth)))
+            (if (zero? d) b (loop d e))])))
+     (define col (substring page-html start col-end))
+     (define lead-m (regexp-match #px"^(?:<div class=\"tline\"></div>)+" col))
+     (define lead-run (if lead-m (car lead-m) ""))
+     (define n-lead (quotient (string-length lead-run) (string-length empty-tline)))
+     (define tail-m (and (< (string-length lead-run) (string-length col))
+                         (regexp-match #px"(?:<div class=\"tline\"></div>)+$" col)))
+     (define tail-run (if tail-m (car tail-m) ""))
+     (define n-tail (quotient (string-length tail-run) (string-length empty-tline)))
+     (define n (max 2 (min DEVICE-LINES (+ n-lead n-tail))))
+     (define from-lead (min n-lead n))
+     (define from-tail (- n from-lead))
+     (define col*
+       (string-append
+        (format "<figure class=\"device\" style=\"--dlines:~a\"><img src=\"~a\" alt=\"the device\"></figure>"
+                n uri)
+        ;; blanks the device did not use stay where they were
+        (apply string-append (make-list (- n-lead from-lead) empty-tline))
+        (substring col (string-length lead-run)
+                   (- (string-length col)
+                      (* from-tail (string-length empty-tline))))))
+     (string-append (substring page-html 0 start) col*
+                    (substring page-html col-end))]))
+
 (define (tei->html doc #:lede [lede ""] #:witness [witness "copya"]
                    #:face [face #f] #:font-file [font-file #f] #:fit [fit #f]
-                   #:digital [digital #f]
+                   #:digital [digital #f] #:device [device #f]
                    #:pages [page-limit 0])
   (current-witness witness)
   (define root (document-element doc))
@@ -1146,10 +1223,14 @@
                                         "coming off disjunct"))))]
            [else h])]
         [else h])))
+  (define device-uri (and device (device-data-uri device)))
   (define rendered
-    (for/list ([p (in-list pages)])
+    (for/list ([p (in-list pages)] [i (in-naturals)])
       (cons (regexp-match? #rx"r$" (attr p 'n ""))
-            (page->html p lines-per-page damage-names leaf-notes))))
+            (let ([h (page->html p lines-per-page damage-names leaf-notes)])
+              ;; The device stands at the head of the first page drawn, which
+              ;; is the title-page whenever the book has one.
+              (if (and device-uri (zero? i)) (inject-device h device-uri) h)))))
   (define body
     (let loop ([ps rendered] [out '()])
       (cond
@@ -1285,12 +1366,12 @@
 
 (define (tei-file->html path #:lede [lede ""] #:witness [witness "copya"]
                         #:face [face #f] #:font-file [font-file #f] #:fit [fit #f]
-                        #:digital [digital #f]
+                        #:digital [digital #f] #:device [device #f]
                         #:pages [pages 0])
   (tei->html (read-xml (open-input-string (file->string path)))
              #:lede lede #:witness witness
              #:face face #:font-file font-file #:fit fit
-             #:digital digital #:pages pages))
+             #:digital digital #:device device #:pages pages))
 
 ;; The stylesheet as it is actually served: the hand-written layout, plus the
 ;; departure marks generated from the vocabulary. Both renderings use this, and
@@ -1342,6 +1423,17 @@
   (check-true (regexp-match? #px"@media print" html) "the print stylesheet")
   (check-true (regexp-match? #px"\\.leaf\\.blankleaf \\{ display: none" html)
               "blank leaves are left out of print")
+
+  ;; The device: absent unless asked for, embedded when it is.
+  (check-false (regexp-match? #px"class=\"device\"" html) "no device unasked")
+  (let ([dev (make-temporary-file "hpdev~a.png")])
+    (call-with-output-file dev #:exists 'truncate
+      (lambda (o) (write-bytes #"png-bytes-stand-in" o)))
+    (check-true (regexp-match? #px"class=\"device\" style=\"--dlines:[0-9]+\"><img src=\"data:image/png;base64,"
+                               (tei->html (read-xml (open-input-string x))
+                                          #:device (path->string dev)))
+                "the device is set at the head of the first page, embedded")
+    (delete-file dev))
 
   ;; The key is generated from the declared taxonomy, so it must name a
   ;; category that only exists there.

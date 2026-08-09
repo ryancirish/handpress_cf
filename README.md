@@ -196,6 +196,7 @@ Flags come **before** the input file, as Racket's `command-line` requires.
 | `--author` | author, as named on the title-page |
 | `--printer`, `--publisher` | the names in the imprint |
 | `--no-titlepage` | do not generate one |
+| `--device` | an image drawn as a printer's device at the head of the title-page of the HTML facsimile, in the room the blank lines left. Embedded in the page; the simulation inks no block and the TEI records none. |
 | `--guess-prelims` | **experimental**: guess preliminary matter from a vocabulary of period headings where the document declares none |
 | `--no-contents` | do not build a table of contents from the document's own headings |
 | `--jaggard-alphabet` | sign from Jaggard's twenty letters, omitting X, Y and Z |

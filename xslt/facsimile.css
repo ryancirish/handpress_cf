@@ -842,4 +842,22 @@ html[data-digital="scan-glitch-faint"] .leaf::after {
      across two sheets -- the box on one, the type on the next. The crooked
      lie on the glass is for the screen; the paper gets the leaf straight. */
   html[data-digital] .leaf { transform: none !important; }
+  /* Belt beside braces: anything that would run past the leaf -- a device
+     given more room than the page had, a face wider than the measure -- is
+     clipped at the leaf's edge rather than fragmented onto a sheet of its
+     own. On screen the overflow is visible and honest; on paper it would
+     be a blank page lying about the collation. */
+  .leaf { overflow: hidden; }
 }
+
+/* ---- the device -----------------------------------------------------------
+
+   A relief block at the head of the title-page, set in the room the blank
+   lines left (tei-html.rkt puts --dlines on the figure: how many lines of
+   the measure the block was given). Drawn as ink on the paper, like the
+   tipped plates: greyscale, multiplied, never wider than the measure. */
+.device { margin: 0; height: calc(var(--grid) * var(--lead) * var(--dlines, 2));
+          display: flex; align-items: center; justify-content: center; }
+.device img { max-height: 100%; max-width: 72%;
+              filter: grayscale(1) contrast(1.1);
+              mix-blend-mode: multiply; }
