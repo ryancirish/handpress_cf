@@ -1102,17 +1102,43 @@
 (define empty-tline "<div class=\"tline\"></div>")
 
 ;; A device of two lines is a postage stamp; McKerrow's run to a quarter of
-;; the page. Five lines of the measure is the aim, taken first from the blank
-;; lines at the head of the column and the rest from the blank run at its
-;; tail, so the column keeps its 38 lines and every leaf keeps its one sheet.
-;; A page too full to give five gives what it has, and never less than two.
-(define DEVICE-LINES 5)
+;; the page. The aim is a block about two-fifths of the measure wide, so the
+;; room it asks for in lines depends on the shape of the block: a long
+;; horizontal device wants three lines, a square one wants eight. PNG says
+;; its size in its first 24 bytes; any other format gets the middle guess.
+;; The room is taken first from the blank lines at the head of the column
+;; and the rest from the blank run at its tail, so the column keeps its 38
+;; lines and every leaf keeps its one sheet. A page too full to give the
+;; room gives what it has, and never less than two lines.
+(define DEVICE-WIDTH 0.42)   ; of the measure
+(define DEVICE-LINES 5)      ; when the shape cannot be known
 
-(define (inject-device page-html uri)
+(define (png-size path)
+  (with-handlers ([exn:fail? (lambda (_) #f)])
+    (define bs (call-with-input-file path (lambda (in) (read-bytes 24 in))))
+    (and (bytes? bs) (>= (bytes-length bs) 24)
+         (equal? (subbytes bs 1 4) #"PNG")
+         (cons (integer-bytes->integer bs #f #t 16 20)
+               (integer-bytes->integer bs #f #t 20 24)))))
+
+(define (device-lines path measure)
+  (define wh (png-size path))
+  (cond
+    [(not wh) DEVICE-LINES]
+    [else (max 2 (min 10 (exact-round (* (/ (cdr wh) (car wh))
+                                         DEVICE-WIDTH measure))))]))
+
+(define (inject-device page-html uri path)
   (define col-at (regexp-match-positions #px"<div class=\"col\"[^>]*>" page-html))
   (cond
     [(not col-at) page-html]
     [else
+     (define col-tag (substring page-html (car (car col-at)) (cdr (car col-at))))
+     (define measure
+       (or (let ([m (regexp-match #px"--m:([0-9.]+)" col-tag)])
+             (and m (string->number (cadr m))))
+           20))
+     (define want (device-lines path measure))
      (define start (cdr (car col-at)))
      ;; the extent of the first column, by div depth
      (define col-end
@@ -1129,22 +1155,41 @@
      (define lead-m (regexp-match #px"^(?:<div class=\"tline\"></div>)+" col))
      (define lead-run (if lead-m (car lead-m) ""))
      (define n-lead (quotient (string-length lead-run) (string-length empty-tline)))
-     (define tail-m (and (< (string-length lead-run) (string-length col))
-                         (regexp-match #px"(?:<div class=\"tline\"></div>)+$" col)))
-     (define tail-run (if tail-m (car tail-m) ""))
-     (define n-tail (quotient (string-length tail-run) (string-length empty-tline)))
-     (define n (max 2 (min DEVICE-LINES (+ n-lead n-tail))))
+     (define rest (substring col (string-length lead-run)))
+     ;; Blank lines elsewhere in the column -- the white the compositor spun
+     ;; the page out with. The direction line stands at the foot, so the
+     ;; runs sit between the sections; the device takes from the last of
+     ;; them first, which pulls nothing upward but the foot of the page.
+     (define n-rest
+       (for/sum ([r (in-list (regexp-match-positions*
+                              #px"(?:<div class=\"tline\"></div>)+" rest))])
+         (quotient (- (cdr r) (car r)) (string-length empty-tline))))
+     (define n (max 2 (min want (+ n-lead n-rest))))
      (define from-lead (min n-lead n))
-     (define from-tail (- n from-lead))
+     (define rest*
+       (let loop ([s rest] [k (- n from-lead)])
+         (cond
+           [(zero? k) s]
+           [else
+            (define runs (regexp-match-positions*
+                          #px"(?:<div class=\"tline\"></div>)+" s))
+            (cond
+              [(null? runs) s]
+              [else
+               (define r (last runs))
+               (define have (quotient (- (cdr r) (car r)) (string-length empty-tline)))
+               (define take (min have k))
+               (loop (string-append
+                      (substring s 0 (- (cdr r) (* take (string-length empty-tline))))
+                      (substring s (cdr r)))
+                     (- k take))])])))
      (define col*
        (string-append
         (format "<figure class=\"device\" style=\"--dlines:~a\"><img src=\"~a\" alt=\"the device\"></figure>"
                 n uri)
         ;; blanks the device did not use stay where they were
         (apply string-append (make-list (- n-lead from-lead) empty-tline))
-        (substring col (string-length lead-run)
-                   (- (string-length col)
-                      (* from-tail (string-length empty-tline))))))
+        rest*))
      (string-append (substring page-html 0 start) col*
                     (substring page-html col-end))]))
 
@@ -1230,7 +1275,9 @@
             (let ([h (page->html p lines-per-page damage-names leaf-notes)])
               ;; The device stands at the head of the first page drawn, which
               ;; is the title-page whenever the book has one.
-              (if (and device-uri (zero? i)) (inject-device h device-uri) h)))))
+              (if (and device-uri (zero? i))
+                  (inject-device h device-uri device)
+                  h)))))
   (define body
     (let loop ([ps rendered] [out '()])
       (cond
