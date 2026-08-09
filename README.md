@@ -37,6 +37,7 @@ Every run writes into the output directory:
 | `NAME.report.txt` | the bibliographical description and the analysis |
 | `NAME.tei.xml` | a TEI P5 encoding of the setting — **the record** (`--tei`) |
 | `NAME.html` | the type-facsimile, built by reading that TEI back (`--html`) |
+| `NAME.pdf` | that facsimile printed, one leaf per page at the leaf's true size, blank leaves left out (`--pdf`; needs a Chrome or Chromium) |
 | `NAME.tei.html` | a plain reading text, via XSLT (`--xslt`) |
 | `NAME.copy-a.txt` … | one file per made-up copy, for collating |
 
@@ -305,6 +306,7 @@ the fount, perfectly labelled.
 | `--font-file` | a fount to embed beside the page — `.woff2`, `.ttf`, `.otf` |
 | `--fit` | set width of that face against the body; re-derive it when the face changes |
 | `--html` | HTML facsimile built from the TEI |
+| `--pdf` | print that facsimile to a PDF through a headless Chrome: one leaf per page, at the true leaf size from the description, blank leaves left out and their number said aloud. Cmd+P in a browser makes the same document; `HANDPRESS_CHROME` names the browser when the search cannot find one. |
 | `--digital` | medium the HTML facsimile opens under: `scan`, `microfilm`, `photocopy`, `glitch`, `glitch-light`, `glitch-faint` or `scan-glitch-faint`. Presentation only — SVG filters over the drawn leaves, switchable from a picker in the page. The TEI, the report and every count are untouched, which is the licence for having it. |
 | `--tei` | TEI P5 encoding |
 | `--xslt` | write the TEI and transform it to HTML |

@@ -57,6 +57,41 @@
                    "-Layout" layout)))
    #f))
 
+;; A Chrome or Chromium to print with, on the same footing as the XSLT
+;; processor above: preferred from the PATH, then looked for where macOS and
+;; Windows install it, and its absence a documented outcome rather than a
+;; fault. HANDPRESS_CHROME overrides everything, for the machine where the
+;; browser lives somewhere no list would guess.
+(define (find-chrome)
+  (or (let ([e (getenv "HANDPRESS_CHROME")])
+        (and e (file-exists? e) e))
+      (for/or ([n '("google-chrome" "google-chrome-stable"
+                    "chromium" "chromium-browser" "msedge")])
+        (let ([p (find-executable-path n)]) (and p (path->string p))))
+      (for/or ([p '("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+                    "/Applications/Chromium.app/Contents/MacOS/Chromium"
+                    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
+                    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+                    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+                    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe")])
+        (and (file-exists? p) p))))
+
+;; Print the facsimile to a PDF through a headless Chrome. The print
+;; stylesheet does the actual work -- true-size leaves, blank leaves left
+;; out, the screen furniture gone -- so Cmd+P in any browser makes the same
+;; document; this only saves the reader the trip. Returns #t on success.
+(define (print-pdf! html-path pdf-path)
+  (define chrome (find-chrome))
+  (and chrome
+       (parameterize ([current-output-port (open-output-nowhere)]
+                      [current-error-port (open-output-nowhere)])
+         (system* chrome "--headless" "--disable-gpu" "--no-pdf-header-footer"
+                  (format "--print-to-pdf=~a"
+                          (path->string (path->complete-path pdf-path)))
+                  (format "file://~a"
+                          (path->string (path->complete-path html-path)))))
+       (file-exists? pdf-path)))
+
 (define (run-handpress input
                        #:out [out-dir #f]
                        #:fmt-name [fmt-name "quarto"]
@@ -134,6 +169,9 @@
                        ;; document's date cannot know whether to defer to it.
                        #:year [year #f]
                        #:html? [html? #f]
+                       ;; PDF of the HTML facsimile, blank leaves left out.
+                       ;; Implies the HTML: the PDF is printed from it.
+                       #:pdf? [pdf? #f]
                        #:tei? [tei? #f]
                        #:xslt? [xslt? #f]
                        #:witness [witness "copya"]
@@ -284,7 +322,7 @@
     ;; The facsimile is built from the TEI file, not from the book in memory.
     ;; That is the whole of the change: there is one rendering, its source is
     ;; the file on disk, and anything the TEI does not carry cannot appear.
-    (when html?
+    (when (or html? pdf?)
       ;; Always written, never reused. Skipping the write when the file
       ;; happened to exist meant a stale TEI from an earlier run silently
       ;; became the source of the new HTML, and the facsimile then showed a
@@ -331,7 +369,29 @@
                                 (exact-round (layout-leaf-w L))
                                 (string-join names ", ")
                                 (if (string=? order "formes") "set by formes" "set seriatim")
-                                (length (book-formes b)))))))
+                                (length (book-formes b))))))
+      ;; The PDF is printed from the file just written, through the print
+      ;; stylesheet, so the two can never disagree. The count of what was
+      ;; left out is said aloud: pages dropped silently would read as pages
+      ;; the book never had.
+      (when pdf?
+        (define html-path (build-path out-dir (string-append stem ".html")))
+        (define pdf-path  (build-path out-dir (string-append stem ".pdf")))
+        (define facs (file->string html-path))
+        (define leaves (length (regexp-match* #px"class=\"leaf plate" facs)))
+        (define blanks (length (regexp-match* #px"class=\"leaf plate blankleaf" facs)))
+        (cond
+          [(print-pdf! html-path pdf-path)
+           (printf "PDF: ~a page(s) of ~a; ~a blank and left out\n"
+                   (- leaves blanks) leaves blanks)]
+          [(find-chrome)
+           (unless quiet?
+             (eprintf "the browser failed to print ~a.pdf; open ~a.html and print it yourself -- the stylesheet is the same\n"
+                      stem stem))]
+          [else
+           (unless quiet?
+             (eprintf "no Chrome or Chromium to print with (HANDPRESS_CHROME overrides the search); ~a.pdf not written. Open ~a.html and print it -- the print stylesheet makes the same document\n"
+                      stem stem))])))
     (printf "\nWritten to ~a\n" (path->string (path->complete-path out-dir))))
   b)
 
@@ -343,6 +403,7 @@
   (define font-file #f)
   (define fit #f)
   (define digital #f)
+  (define pdf? #f)
   (define comps "A,B")
   (define order "formes")
   (define kind 'auto)
@@ -469,6 +530,7 @@
      [("--modern-spelling") "show the same setting in modern spelling"
       (set! modern-spelling? #t)]
      [("--html") "also write an HTML facsimile, rendered from the TEI" (set! html? #t)]
+     [("--pdf") "also print the facsimile to a PDF, blank leaves left out; needs a Chrome or Chromium on the machine" (set! pdf? #t)]
      [("--digital") d "medium the HTML facsimile opens under: scan | microfilm | photocopy | glitch | glitch-light | glitch-faint | scan-glitch-faint. The picker in the page can always change it; the leaves under it never do"
       (unless (member d '("scan" "microfilm" "photocopy" "glitch" "glitch-light"
                           "glitch-faint" "scan-glitch-faint"))
@@ -506,7 +568,7 @@
                        #:pages pages #:numbers? numbers?
                        #:long-s? long-s? #:modern-uv? modern-uv?
                        #:modern-spelling? modern-spelling? #:scribal? scribal? #:year year
-                       #:html? html? #:tei? tei? #:xslt? xslt?
+                       #:html? html? #:pdf? pdf? #:tei? tei? #:xslt? xslt?
                        #:witness witness #:layout layout #:quiet? quiet?)))
 
 (module+ test

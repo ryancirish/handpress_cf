@@ -559,6 +559,19 @@
              (m '|hp:inner|) (m '|hp:head|) (m '|hp:outer|) (m '|hp:tail|)
              (or (string->number (attr lay '|hp:gutter| "")) 2.2))]))
 
+;; The @page box for printing, written from the same <msDesc> the leaves are
+;; drawn from, so the PDF page and the leaf are the same size by construction.
+;; It cannot live in the stylesheet: CSS custom properties do not reach inside
+;; @page, so the numbers have to be written here. Without a described leaf
+;; there is no rule, and the browser's default page holds the facsimile the
+;; way a shelf holds an unmeasured book.
+(define (page-css hdr)
+  (define ms (find hdr 'msDesc))
+  (define leaf (and ms (dimensions-of ms "leaf")))
+  (if leaf
+      (format "\n@page{size:~amm ~amm;margin:0}\n" (cdr leaf) (car leaf))
+      ""))
+
 ;; The Bowers description is already in the TEI's own vocabulary for physical
 ;; make-up, so this is a rendering of <msDesc> and not a second computation of
 ;; it. That is the difference the whole change turns on.
@@ -1162,6 +1175,7 @@
    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
    "<title>" (esc title) "</title><style>" (facsimile-stylesheet)
    (font-css face font-file fit)
+   (page-css hdr)
    "</style></head>\n<body>\n"
    digital-filter-defs
    ;; A masthead that stays put, because in a book of sixty leaves the title and
@@ -1322,6 +1336,12 @@
                              (tei->html (read-xml (open-input-string x))
                                         #:digital "glitch"))
               "the medium chosen at the command line is on the root")
+
+  ;; Printing is the stylesheet's business, so the page must carry the print
+  ;; rules and the blank-leaf omission with it wherever it goes.
+  (check-true (regexp-match? #px"@media print" html) "the print stylesheet")
+  (check-true (regexp-match? #px"\\.leaf\\.blankleaf \\{ display: none" html)
+              "blank leaves are left out of print")
 
   ;; The key is generated from the declared taxonomy, so it must name a
   ;; category that only exists there.

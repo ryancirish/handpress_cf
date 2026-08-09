@@ -798,3 +798,48 @@ html[data-digital="scan-glitch-faint"] .leaf::after {
   background: repeating-linear-gradient(0deg, rgba(18,20,26,.02) 0 1px,
                                         transparent 1px 3px);
 }
+
+/* ---- print: the book as a PDF ---------------------------------------------
+
+   Cmd+P from a browser, or --pdf on the command line, which drives a headless
+   Chrome over this same stylesheet. Only the leaves print: the masthead, the
+   map, the legends and the other three views are furniture for a screen.
+   Blank leaves are left out -- a sheet of paper holding nothing is not a
+   facsimile of anything, and the report still counts every leaf.
+
+   --grid becomes 4.2175mm, one pica em at true size, which makes --mm one
+   actual millimetre: the leaf prints at the dimensions the description gives
+   it, and the @page box the renderer writes from the same <msDesc> receives
+   it exactly. The digital medium, if one is chosen, prints as seen. */
+@media print {
+  :root { --grid: 4.2175mm; }
+  /* The screen gives the body a courtyard of padding; on paper it became
+     an empty first page (the top padding pushing the first leaf whole onto
+     the next sheet) and an empty last one (the bottom padding spilling past
+     the final leaf). Zero, not none: every millimetre is the leaf's. */
+  body { background: none; margin: 0; padding: 0; }
+  .masthead, .mapbar, .key, .deskey, .unit, .tag, .fxdefs, button { display: none !important; }
+  .view { display: none !important; }
+  .view[data-view="book"] { display: block !important; }
+  /* Nothing but the leaves: anything else in the section -- the map, the
+     keys, whatever a later change adds -- would push the first leaf off its
+     page and put an empty sheet at the front of every PDF. */
+  .view[data-view="book"] > :not(.opening) { display: none !important; }
+  .wrap { max-width: none; margin: 0; }
+  .opening { display: contents; }
+  /* break-BEFORE, not after: a forced break at the very start of the
+     document collapses, and there is no element after the last leaf to
+     carry one, so neither end of the book gains a blank sheet. */
+  .leaf { break-before: page; break-inside: avoid; margin: 0; box-shadow: none;
+          /* a hair under the page box, or a rounding error spills every leaf
+             onto a second sheet of nothing */
+          height: calc(var(--leaf-h, 210) * var(--mm) - 1px);
+          print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .leaf.blankleaf { display: none; }
+  /* A medium's filter prints as seen; its transform does not survive the
+     trip. A leaf rotated even a quarter of a degree paints taller than the
+     page box cut to its exact size, and the browser then breaks the leaf
+     across two sheets -- the box on one, the type on the next. The crooked
+     lie on the glass is for the screen; the paper gets the leaf straight. */
+  html[data-digital] .leaf { transform: none !important; }
+}
