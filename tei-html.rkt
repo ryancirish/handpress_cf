@@ -1196,6 +1196,7 @@
 (define (tei->html doc #:lede [lede ""] #:witness [witness "copya"]
                    #:face [face #f] #:font-file [font-file #f] #:fit [fit #f]
                    #:digital [digital #f] #:device [device #f]
+                   #:ascii? [ascii? #f]
                    #:pages [page-limit 0])
   (current-witness witness)
   (define root (document-element doc))
@@ -1295,10 +1296,10 @@
    "<!doctype html>\n"
    ;; The medium chosen on the command line is on the root before any script
    ;; runs, so the page never flashes bare leaves at a reader who asked for
-   ;; the microfilm.
-   (if digital
-       (format "<html lang=\"en\" data-digital=\"~a\">" digital)
-       "<html lang=\"en\">")
+   ;; the microfilm. The ascii noise rides the same way, beside it.
+   (format "<html lang=\"en\"~a~a>"
+           (if digital (format " data-digital=\"~a\"" digital) "")
+           (if ascii? " data-ascii=\"\"" ""))
    "<head><meta charset=\"utf-8\">\n"
    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
    "<title>" (esc title) "</title><style>" (facsimile-stylesheet)
@@ -1414,11 +1415,13 @@
 (define (tei-file->html path #:lede [lede ""] #:witness [witness "copya"]
                         #:face [face #f] #:font-file [font-file #f] #:fit [fit #f]
                         #:digital [digital #f] #:device [device #f]
+                        #:ascii? [ascii? #f]
                         #:pages [pages 0])
   (tei->html (read-xml (open-input-string (file->string path)))
              #:lede lede #:witness witness
              #:face face #:font-file font-file #:fit fit
-             #:digital digital #:device device #:pages pages))
+             #:digital digital #:device device #:ascii? ascii?
+             #:pages pages))
 
 ;; The stylesheet as it is actually served: the hand-written layout, plus the
 ;; departure marks generated from the vocabulary. Both renderings use this, and
@@ -1470,6 +1473,14 @@
   (check-true (regexp-match? #px"@media print" html) "the print stylesheet")
   (check-true (regexp-match? #px"\\.leaf\\.blankleaf \\{ display: none" html)
               "blank leaves are left out of print")
+
+  ;; The ascii noise: on the root when asked for, so the stylesheet's margin
+  ;; scatter and the type page's re-papering both take effect at once.
+  (check-true (regexp-match? #px"<html[^>]*data-ascii"
+                             (tei->html (read-xml (open-input-string x))
+                                        #:ascii? #t))
+              "the noise is stamped on the root")
+  (check-false (regexp-match? #px"<html[^>]*data-ascii" html) "and absent unasked")
 
   ;; The device: absent unless asked for, embedded when it is.
   (check-false (regexp-match? #px"class=\"device\"" html) "no device unasked")
