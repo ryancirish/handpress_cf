@@ -231,7 +231,15 @@
           (emit! 'stage body)]
 
          [else
-          (define-values (prefix rest) (split-speech-prefix body speakers))
+          ;; A speech prefix is a fact about drama. When the operator has
+          ;; declared the copy verse or prose, a short line of capitals is a
+          ;; short line of capitals -- a manifesto's FOLLOW THROUGH is a
+          ;; tenet, not a speaker -- so the hunt for speakers runs only when
+          ;; the copy is drama, declared or sniffed.
+          (define-values (prefix rest)
+            (if (eq? k 'drama)
+                (split-speech-prefix body speakers)
+                (values #f body)))
           (cond
             [prefix
              (flush!)
