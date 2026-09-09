@@ -200,6 +200,7 @@ Flags come **before** the input file, as Racket's `command-line` requires.
 | `--guess-prelims` | **experimental**: guess preliminary matter from a vocabulary of period headings where the document declares none |
 | `--ascii-noise` | **experimental**: faint characters from the device's alphabet scattered over the paper margins of the HTML facsimile, never in the text. Composes with `--digital`, which films, copies or tears the noise along with the page. |
 | `--no-contents` | do not build a table of contents from the document's own headings |
+| `--deck` | read the copy as a slide deck. Slides divided by `---` rules each open a new page — a page break is the one instruction casting off cannot second-guess, and the page records that it opened on the copy's word (`hp:opens="copy"` in the TEI). The first slide is the title-page: its heading the title, its sub-heading the motto, its other lines the claims, a year in it the date. Images come out of the copy as plates, tipped in facing their slide's page. Prose unless `--kind` says otherwise. |
 | `--jaggard-alphabet` | sign from Jaggard's twenty letters, omitting X, Y and Z |
 | `--prelim-signatures` | how the preliminaries are signed — see below |
 | `--binding-error` | faults per gathering per copy at the folding — **no source gives a rate** |
@@ -568,6 +569,7 @@ program most needs.
 | **HTML** | `<meta>` tags, `<h1>`–`<h6>`, and a `class` or `id` naming a division. Also the export target of every one of the above |
 | **PDF** | the Info dictionary and the outline, and nothing else — see below |
 | plain text | nothing. The book gets no preliminary matter |
+| **a deck** (`--deck`) | Markdown slides: the `---` rules as page breaks, the first slide as title-page matter, every `![image]()` as a plate facing its slide |
 
 Three tiers, in order of what they are worth:
 

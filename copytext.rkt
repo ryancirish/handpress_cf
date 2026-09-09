@@ -19,7 +19,7 @@
          parse-copy misread EDITORIAL
          MINIM-CONFUSIONS HAND-CONFUSIONS MEMORIAL)
 
-;; kind is one of 'verse 'prose 'prefix 'stage 'heading 'blank
+;; kind is one of 'verse 'prose 'prefix 'stage 'heading 'blank 'pagebreak
 (struct copy-unit (kind text index speaker) #:transparent)
 
 (struct misreading (original reading kind note) #:transparent)
@@ -210,6 +210,14 @@
     (define line (string-trim raw #:left? #f))
     (define stripped (string-trim line))
     (cond
+      ;; A form feed on a line of its own is the copy asking for a new page:
+      ;; the mark-up a deck makes at every slide, and the one instruction a
+      ;; compositor casting off cannot second-guess. Read before the blank
+      ;; test, because string-trim would take the form feed for white.
+      [(regexp-match? #px"^\\s*\f\\s*$" raw)
+       (flush!)
+       (emit! 'pagebreak "")]
+
       [(string=? stripped "")
        (flush!)
        (when (and (pair? units) (not (eq? (copy-unit-kind (car units)) 'blank)))

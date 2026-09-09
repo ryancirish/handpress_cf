@@ -1211,7 +1211,7 @@
 (define (tei->html doc #:lede [lede ""] #:witness [witness "copya"]
                    #:face [face #f] #:font-file [font-file #f] #:fit [fit #f]
                    #:digital [digital #f] #:device [device #f]
-                   #:ascii? [ascii? #f]
+                   #:ascii? [ascii? #f] #:plates [plates '()]
                    #:pages [page-limit 0])
   (current-witness witness)
   (define root (document-element doc))
@@ -1294,8 +1294,51 @@
               (if (and device-uri (zero? i))
                   (inject-device h device-uri device)
                   h)))))
+  ;; ---- the plates ---------------------------------------------------------
+  ;; A plate is a picture printed elsewhere and tipped in to face its page:
+  ;; the way an engraving reached a book, since the press that set the type
+  ;; could not print it. Which page is the plate's is a fact from the file --
+  ;; the pages whose copy called for them to open (hp:opens="copy"), in
+  ;; order, are the divisions the plates were numbered against -- so nothing
+  ;; here guesses at headings. A plate faces its page: before a recto as its
+  ;; verso, after a verso as its recto, and the opening pairs them.
+  (define opens
+    (for/list ([p (in-list pages)] [i (in-naturals)]
+               #:when (equal? (attr p '|hp:opens| #f) "copy"))
+      i))
+  (define (plate-leaf pl facing-sig side)
+    (define uri (device-data-uri (vector-ref pl 2)))
+    (define alt (vector-ref pl 1))
+    (format (string-append
+             "<div class=\"leaf plate tipped ~a\" style=\"--m:21.000;--cols:1;--lines:~a\">"
+             "<div class=\"unit\"><span data-unit=\"leaf\">plate, facing sig. ~a "
+             "(not part of the simulation)</span></div>"
+             "<div class=\"typepage\"><figure class=\"tipped-fig\">"
+             "<img src=\"~a\" alt=\"~a\"><figcaption>~a</figcaption></figure></div></div>")
+            side (max 1 lines-per-page) (esc facing-sig) uri (esc alt) (esc alt)))
+  (define rendered*
+    (cond
+      [(null? plates) rendered]
+      [else
+       (define by-page
+         (for/fold ([h (hash)]) ([pl (in-list plates)])
+           (define ord (vector-ref pl 0))
+           (if (< ord (length opens))
+               (hash-update h (list-ref opens ord) (lambda (xs) (append xs (list pl))) '())
+               h)))
+       (apply append
+              (for/list ([r (in-list rendered)] [p (in-list pages)] [i (in-naturals)])
+                (define pls (hash-ref by-page i '()))
+                (define sig (attr p 'n ""))
+                (cond
+                  [(null? pls) (list r)]
+                  [(car r)   ; a recto: the plates stand before it as versos
+                   (append (for/list ([pl (in-list pls)]) (cons #f (plate-leaf pl sig "verso")))
+                           (list r))]
+                  [else      ; a verso: the plates follow it as rectos
+                   (cons r (for/list ([pl (in-list pls)]) (cons #t (plate-leaf pl sig "recto"))))])))]))
   (define body
-    (let loop ([ps rendered] [out '()])
+    (let loop ([ps rendered*] [out '()])
       (cond
         [(null? ps) (apply string-append (reverse out))]
         [(and (not (car (car ps))) (pair? (cdr ps)) (car (cadr ps)))
@@ -1430,13 +1473,13 @@
 (define (tei-file->html path #:lede [lede ""] #:witness [witness "copya"]
                         #:face [face #f] #:font-file [font-file #f] #:fit [fit #f]
                         #:digital [digital #f] #:device [device #f]
-                        #:ascii? [ascii? #f]
+                        #:ascii? [ascii? #f] #:plates [plates '()]
                         #:pages [pages 0])
   (tei->html (read-xml (open-input-string (file->string path)))
              #:lede lede #:witness witness
              #:face face #:font-file font-file #:fit fit
              #:digital digital #:device device #:ascii? ascii?
-             #:pages pages))
+             #:plates plates #:pages pages))
 
 ;; The stylesheet as it is actually served: the hand-written layout, plus the
 ;; departure marks generated from the vocabulary. Both renderings use this, and
@@ -1496,6 +1539,13 @@
                                         #:ascii? #t))
               "the noise is stamped on the root")
   (check-false (regexp-match? #px"<html[^>]*data-ascii" html) "and absent unasked")
+
+  ;; Plates go to the pages whose copy opened them; a book whose copy opened
+  ;; none has nowhere to tip one in, and says nothing.
+  (check-false (regexp-match? #px"leaf plate tipped"
+                              (tei->html (read-xml (open-input-string x))
+                                         #:plates (list (vector 0 "a cut" "nowhere.png"))))
+               "no division, no plate")
 
   ;; The device: absent unless asked for, embedded when it is.
   (check-false (regexp-match? #px"class=\"device\"" html) "no device unasked")

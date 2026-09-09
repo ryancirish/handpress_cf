@@ -569,7 +569,7 @@
    ;; signature alone will not say, because a book signed A for its front
    ;; matter and B onward for its text looks in the collation exactly like one
    ;; signed straight through from A.
-   (format "    <div type=\"page\" n=\"~a\" resp=\"#comp~a\" hp:role=\"~a\" hp:series=\"~a\" hp:forme=\"~a\" hp:pressure=\"~a\" hp:leaf=\"~a\" hp:sheet=\"~a\">\n"
+   (format "    <div type=\"page\" n=\"~a\" resp=\"#comp~a\" hp:role=\"~a\" hp:series=\"~a\" hp:forme=\"~a\" hp:pressure=\"~a\" hp:leaf=\"~a\" hp:sheet=\"~a\"~a>\n"
            (esc sig) (esc (page-compositor p)) (esc role)
            (esc (sig-series-name (page-ref-series (page-pref p))))
            (esc (page-forme-name p))
@@ -582,7 +582,13 @@
                   (format "~a~a" (page-ref-mark r)
                           (if (<= (book-format-sheets fmt) 1)
                               1
-                              (min leaf-n (- (add1 n-leaves) leaf-n)))))))
+                              (min leaf-n (- (add1 n-leaves) leaf-n))))))
+           ;; Where the copy itself called for the page to begin -- a deck's
+           ;; slide, a chapter opening -- the page says so, and the facsimile
+           ;; can find the divisions without guessing at headings.
+           (if (string-contains? (page-cast-off-note p) OPENS-ON-COPY)
+               " hp:opens=\"copy\""
+               ""))
    (format "      <pb n=\"~a\" xml:id=\"pb-~a\"~a/>\n"
            (esc sig) (esc sig)
            (if rt (format " ed=\"~a\"" (esc (running-title-identifier rt))) ""))

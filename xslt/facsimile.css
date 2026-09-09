@@ -892,3 +892,23 @@ html[data-ascii] .typepage {
     repeating-linear-gradient(0deg, rgba(120,105,80,.035) 0 1px,
                               transparent 1px 34px);
 }
+
+/* ---- plates ---------------------------------------------------------------
+
+   A picture tipped in to face its page: printed elsewhere, so drawn as ink
+   on the paper rather than set in the measure. The renderer writes one leaf
+   per plate (tei-html.rkt) and the opening pairs it with the page it faces. */
+.leaf.tipped .typepage { justify-content: center; }
+.tipped-fig { width: 100%; margin: 0; text-align: center; padding: 6% 9%;
+              box-sizing: border-box; }
+/* Sized to the measure, not to the picture's own idea of itself: an SVG
+   with only a viewBox has no intrinsic size and would draw at the browser's
+   300px fallback, a postage stamp on a quarto leaf. */
+.tipped-fig img { width: 100%; height: auto; max-height: 150mm; object-fit: contain;
+                  filter: grayscale(1) sepia(.3) contrast(1.12);
+                  mix-blend-mode: multiply; }
+.tipped-fig figcaption { margin-top: 1.2em; font-style: italic; font-size: .85em;
+                         opacity: .75; }
+/* A plate was printed elsewhere: it carries none of this house's noise. */
+html[data-ascii] .leaf.tipped::before { display: none; }
+html[data-ascii] .leaf.tipped .typepage { background: none; }

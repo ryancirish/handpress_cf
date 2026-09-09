@@ -26,7 +26,7 @@
          make-house set-book house-layout book-layout
          page-sig page-all-lines page-text book-gatherings book-collation
          book-find-page book-runs plan-bound-leaves
-         PRELIM-SCHEMES PRELIM-SCHEME-NAMES)
+         PRELIM-SCHEMES PRELIM-SCHEME-NAMES OPENS-ON-COPY)
 
 ;; The field is `pref', not `ref': `page-ref' is already the struct that names
 ;; a leaf and side in imposition.rkt, and two bindings of that name in one
@@ -91,7 +91,8 @@
                    cast-off-accuracy n-skeletons formes-standing
                    prepare-copy? title profiles condition stint-sheets
                    paging-error find-prelims? titlepage? book-title author
-                   printer publisher sig-alphabet prelim-style)
+                   printer publisher sig-alphabet prelim-style
+                   motto claims)
   #:transparent)
 
 ;; The leaf this house's paper and format make, and where the type page sits on
@@ -196,7 +197,13 @@
                     ;; signed its front matter the same way every time; the
                     ;; mixture is what you see across a trade, not within a
                     ;; shop.
-                    #:prelim-style [prelim-style #f])
+                    #:prelim-style [prelim-style #f]
+                    ;; Title-page matter beyond the title and the author: the
+                    ;; claims set between title and imprint ("Newly corrected
+                    ;; and augmented") and the motto in italic. A deck's first
+                    ;; slide is exactly this matter, so it has to reach here.
+                    #:motto [motto #f]
+                    #:claims [claims '()])
   (house fmt paper names seed by-formes? cv case-scale acc nsk
          (max 1 standing) prep? title profiles condition
          (cond
@@ -205,7 +212,7 @@
            [(<= (length names) 5) 2]
            [else 1])                     ; takes, shared about
          paging-error find-prelims? titlepage? book-title author
-         printer publisher alphabet prelim-style))
+         printer publisher alphabet prelim-style motto claims))
 
 (define (house-spec h)
   (page-spec (exact-round (* (book-format-measure-ems (house-fmt h)) UNITS-PER-EM))
@@ -287,6 +294,11 @@
 
          [(prefix)
           (loop rest (copy-unit-text u) run-on (flush-run-on out))]
+
+         ;; The copy's call for a new page. The casting off has already
+         ;; honoured it; at the frame there is nothing to set.
+         [(pagebreak)
+          (loop rest pending run-on out)]
 
          [(verse)
           (define lead (if pending (list (speech-prefix c pending pressure)) '()))
@@ -386,6 +398,11 @@
      (values (take (reverse out) (min capacity (length out))) '() '())]
 
     [else (values lines '() '())]))
+
+;; What a page's note says when its copy began with a call for a new page.
+;; The TEI reads this to mark the page, and the report prints it; both are
+;; reading the one string, which is the point of naming it.
+(define OPENS-ON-COPY "opens on a new page, the copy calling for it")
 
 (define (make-ev kind detail sig prof)
   (event kind detail sig 0 -1 (profile-name prof) "" ""))
@@ -776,6 +793,8 @@
                          #:year (conventions-year (house-conventions h))
                          #:printer (house-printer h)
                          #:publisher (house-publisher h)
+                         #:claims (house-claims h)
+                         #:motto (house-motto h)
                          #:rng (make-rng (+ (house-seed h) 7717)))))
 
   ;; The Table and the errata are the matter that can go either way. McKerrow:
@@ -1032,11 +1051,23 @@
                             (forme-order fm)
                             (+ (* gathering (book-format-pages fmt)) pos)))))
            (define units-for-page (append carry (cast-off-segment-units seg)))
-           (define-values (pg leftover)
+           (define-values (pg0 leftover)
              (set-page h man units-for-page r fm spec capacity
                        (min leaves
                             (hash-ref signs-for (profile-name (comp-profile man))
                                       (signed-leaves fmt)))))
+           ;; A page whose copy opens with the call for a new page says so:
+           ;; it is a fact about the copy, not the casting off, and the one
+           ;; place a reader of the file can learn where the divisions fell.
+           (define pg
+             (let ([us (cast-off-segment-units seg)])
+               (if (and (pair? us) (eq? (copy-unit-kind (car us)) 'pagebreak))
+                   (struct-copy page pg0
+                                [cast-off-note
+                                 (let ([n (page-cast-off-note pg0)])
+                                   (if (string=? n "") OPENS-ON-COPY
+                                       (string-append n "; " OPENS-ON-COPY)))])
+                   pg0)))
            (hash-set! pages (cons gathering page-no) pg)
            (set! stint-log (cons (cons (profile-name (comp-profile man))
                                        (page-ref-signature r))

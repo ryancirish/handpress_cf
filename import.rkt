@@ -219,9 +219,78 @@
 ;; the words a modern author writes, and matching them is reading the document,
 ;; not guessing at it.
 
-(define (markdown->source text0)
+;; ---------------------------------------------------------------------------
+;; A deck
+;; ---------------------------------------------------------------------------
+;; A slide deck is a book that already knows where its pages fall. The rules
+;; between slides are page breaks -- the one instruction a compositor casting
+;; off cannot second-guess -- so each slide opens a leaf, and the copy carries
+;; a form feed where the rule was for copytext.rkt to read. The first slide is
+;; the title-page: its heading is the title, its sub-heading the motto, its
+;; other lines the claims set between title and imprint, and a year in it the
+;; date. Images come out of the copy altogether and go to the renderer as
+;; plates, each remembering which slide it stood on, to be tipped in facing
+;; that slide's page. Inline mark-up -- emphasis, code, links -- is taken off,
+;; because a compositor given an asterisk sets an asterisk.
+(define (strip-inline s)
+  (let* ([s (regexp-replace* #px"!?\\[([^\\]]*)\\]\\([^)]*\\)" s "\\1")]
+         [s (regexp-replace* #px"\\*\\*([^*]+)\\*\\*" s "\\1")]
+         [s (regexp-replace* #px"(?<![A-Za-z0-9])\\*([^*\n]+)\\*(?![A-Za-z0-9])" s "\\1")]
+         [s (regexp-replace* #px"`([^`]*)`" s "\\1")]
+         [s (regexp-replace* #px"\\\\([#*_`\\[\\]])" s "\\1")])
+    s))
+
+(define slide-rule-rx #px"(?m:^[ \t]*(?:-{3,}|\\*{3,})[ \t]*$)")
+(define image-line-rx #px"^!\\[([^\\]]*)\\]\\(([^)\\s]+)[^)]*\\)\\s*$")
+
+(define (deck-prepare meta0 body)
+  (define meta (for/hash ([(k v) (in-hash meta0)]) (values k v)))
+  (define slides
+    (filter (lambda (s) (not (string=? (string-trim s) "")))
+            (regexp-split slide-rule-rx body)))
+  (cond
+    [(null? slides) (values meta body)]
+    [else
+     (define title-slide (map string-trim (string-split (car slides) "\n")))
+     (define (first-match rx)
+       (for/or ([l (in-list title-slide)])
+         (let ([m (regexp-match rx l)]) (and m (cadr m)))))
+     (define title    (first-match #px"^#\\s+(.*)$"))
+     (define subtitle (first-match #px"^##+\\s+(.*)$"))
+     (define year     (first-match #px"\\b((?:1[4-9]|20)[0-9]{2})\\b"))
+     (define claims
+       (for/list ([l (in-list title-slide)]
+                  #:unless (string=? l "")
+                  #:unless (string-prefix? l "#")
+                  #:unless (regexp-match? image-line-rx l)
+                  #:unless (and year (string-contains? l year)))
+         (strip-inline l)))
+     (define meta*
+       (let* ([m meta]
+              [m (if (and title (not (hash-ref m 'title #f)))
+                     (hash-set m 'title (strip-inline title)) m)]
+              [m (if subtitle (hash-set m 'subtitle (strip-inline subtitle)) m)]
+              [m (if (and year (not (hash-ref m 'date #f))) (hash-set m 'date year) m)]
+              [m (hash-set m 'claims claims)])
+         m))
+     (define plates '())
+     (define out (open-output-string))
+     (for ([s (in-list (cdr slides))] [i (in-naturals)])
+       (write-string "\f\n" out)
+       (for ([l (in-list (string-split s "\n" #:trim? #f))])
+         (define img (regexp-match image-line-rx (string-trim l)))
+         (cond
+           [img (set! plates (cons (vector i (cadr img) (caddr img)) plates))]
+           [else (write-string (string-append (strip-inline l) "\n") out)])))
+     (values (hash-set meta* 'plates (reverse plates))
+             (get-output-string out))]))
+
+(define (markdown->source text0 #:deck? [deck? #f])
   (define text (normalise-newlines text0))
-  (define-values (meta body) (yaml-block text))
+  (define-values (meta0 body0) (yaml-block text))
+  ;; A deck is read slide by slide before the line reader sees it.
+  (define-values (meta body)
+    (if deck? (deck-prepare meta0 body0) (values meta0 body0)))
   (define lines (string-split (string-replace body "\r\n" "\n") "\n" #:trim? #f))
   (define out (open-output-string))
   (define headings '())
@@ -233,6 +302,10 @@
     (define line (string-trim raw #:left? #f))
     (define t (string-trim line))
     (cond
+      ;; The deck's page break. A form feed is white to string-trim, so it
+      ;; has to be seen on the raw line, before the trims have eaten it.
+      [(regexp-match? #px"^\\s*\f\\s*$" raw) (write-string "\f\n" out)]
+
       [(regexp-match? #px"^```" t) (set! in-code? (not in-code?))
                                    (write-string "\n" out)]
       [in-code? (write-string (string-append line "\n") out)]
@@ -675,12 +748,12 @@
 ;; Dispatch
 ;; ---------------------------------------------------------------------------
 
-(define (read-source path #:pdf-helper [helper #f])
+(define (read-source path #:pdf-helper [helper #f] #:deck? [deck? #f])
   (define ext (string-downcase (or (and (filename-extension path)
                                         (bytes->string/utf-8 (filename-extension path)))
                                    "")))
   (case ext
-    [("md" "markdown" "mdown") (markdown->source (file->string path))]
+    [("md" "markdown" "mdown") (markdown->source (file->string path) #:deck? deck?)]
     [("html" "htm" "xhtml")    (html->source (file->string path))]
     [("tex" "latex" "ltx")     (latex->source (file->string path))]
     [("docx")                  (docx->source path)]
@@ -864,6 +937,22 @@
     (markdown->source "---\r\ntitle: A Booke\r\n---\r\n\r\n## Preface\r\n\r\nReader.\r\n"))
   (check-equal? (hash-ref (source-metadata crlf-md) 'title) "A Booke")
   (check-true (regexp-match? #px"# \\[preface\\] Preface" (source-text crlf-md)))
+
+  ;; A deck: slide rules become page breaks, the first slide the title-page
+  ;; matter, images plates that remember their slide.
+  (define deck
+    (markdown->source
+     "# A Deck\n\n## Not a feed.\n\nSeptember 2026\n\n---\n\n# First\n\nOne **bold** line.\n\n![A cut](images/cut.svg)\n\n---\n\n# Second\n\nTwo.\n"
+     #:deck? #t))
+  (check-equal? (hash-ref (source-metadata deck) 'title) "A Deck")
+  (check-equal? (hash-ref (source-metadata deck) 'subtitle) "Not a feed.")
+  (check-equal? (hash-ref (source-metadata deck) 'date) "2026")
+  (check-equal? (length (regexp-match* #px"\f" (source-text deck))) 2
+                "a page break before every body slide")
+  (check-true (string-contains? (source-text deck) "One bold line.") "mark-up taken off")
+  (check-false (string-contains? (source-text deck) "![") "the image is out of the copy")
+  (check-equal? (hash-ref (source-metadata deck) 'plates)
+                (list (vector 0 "A cut" "images/cut.svg")))
 
   (define crlf-tei
     (tei->source "<text><body>\r\n<div type=\"dedication\">\r\n<p>To my Lord.</p>\r\n</div>\r\n</body></text>"))

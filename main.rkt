@@ -111,6 +111,9 @@
                        ;; of the facsimile. View-side, like the medium: the
                        ;; simulation inks no block and the TEI records none.
                        #:device [device #f]
+                       ;; Read the copy as a slide deck: slides open pages,
+                       ;; the first slide is the title-page, images are plates.
+                       #:deck? [deck? #f]
                        ;; EXPERIMENTAL: faint characters scattered over the
                        ;; paper margins of the facsimile, under the medium.
                        #:ascii? [ascii? #f]
@@ -187,7 +190,7 @@
   ;; The document is read through import.rkt rather than slurped as text, so
   ;; that whatever it says about itself -- its divisions, its title, its author
   ;; -- reaches the press instead of being thrown away at the door.
-  (define src (read-source input #:pdf-helper (path->string pdf-helper)))
+  (define src (read-source input #:pdf-helper (path->string pdf-helper) #:deck? deck?))
   (define meta (source-metadata src))
   (define copy
     (let* ([body (source-text src)]
@@ -248,11 +251,25 @@
                         #:author (from-meta 'author author)
                         #:printer printer
                         #:publisher (from-meta 'publisher publisher)
+                        #:motto (hash-ref meta 'subtitle #f)
+                        #:claims (hash-ref meta 'claims '())
                         #:titlepage? titlepage?
                         #:find-prelims? find-prelims?
                         #:sig-alphabet (if jaggard? JAGGARD-LETTERS SIG-LETTERS)
                         #:prelim-style prelim-style))
-  (define b (set-book h copy kind))
+  ;; A deck's lines are one-sentence paragraphs; left to the sniff they read
+  ;; as verse for being short and capitalled, and a deck set as verse is a
+  ;; column of turn-overs. Prose unless the operator says otherwise.
+  (define b (set-book h copy (if (and deck? (eq? kind 'auto)) 'prose kind)))
+  ;; Plates named in the copy, resolved against the copy's own directory.
+  (define plates
+    (let-values ([(dir _f _m) (split-path (path->complete-path input))])
+      (for/list ([pl (in-list (hash-ref meta 'plates '()))])
+        (define rel (vector-ref pl 2))
+        (vector (vector-ref pl 0) (vector-ref pl 1)
+                (path->string (if (absolute-path? rel)
+                                  (string->path rel)
+                                  (build-path (if (path? dir) dir (current-directory)) rel)))))))
   (define r (run-press b #:copies copies #:seed seed #:first-proof first-proof
                        #:edition edition
                        #:binding-error (or binding-error BINDING-ERROR-RATE)
@@ -355,6 +372,7 @@
                #:face face #:font-file font-file
                #:fit (and fit (string->number fit))
                #:digital digital #:device device #:ascii? ascii?
+               #:plates plates
                ;; `--pages' truncated the terminal render and nothing else, so
                ;; there was no way at all to ask for a facsimile of part of a
                ;; book -- and on the Folio the facsimile is 79 MB and three and
@@ -387,10 +405,12 @@
         (define facs (file->string html-path))
         (define leaves (length (regexp-match* #px"class=\"leaf plate" facs)))
         (define blanks (length (regexp-match* #px"class=\"leaf plate blankleaf" facs)))
+        (define tipped (length (regexp-match* #px"class=\"leaf plate tipped" facs)))
         (cond
           [(print-pdf! html-path pdf-path)
-           (printf "PDF: ~a page(s) of ~a; ~a blank and left out\n"
-                   (- leaves blanks) leaves blanks)]
+           (printf "PDF: ~a page(s) of ~a leaves; ~a blank and left out~a\n"
+                   (- leaves blanks) (- leaves tipped) blanks
+                   (if (zero? tipped) "" (format "; ~a plate(s) tipped in" tipped)))]
           [(find-chrome)
            (unless quiet?
              (eprintf "the browser failed to print ~a.pdf; open ~a.html and print it yourself -- the stylesheet is the same\n"
@@ -412,6 +432,7 @@
   (define digital #f)
   (define device #f)
   (define ascii? #f)
+  (define deck? #f)
   (define pdf? #f)
   (define comps "A,B")
   (define order "formes")
@@ -549,6 +570,8 @@
       (unless (file-exists? f)
         (error 'handpress "no such device image: ~a" f))
       (set! device f)]
+     [("--deck") "read the copy as a slide deck: slides divided by --- rules each open a new page, the first slide is set as the title-page, and its images are tipped in as plates facing their slides"
+      (set! deck? #t)]
      [("--ascii-noise") "EXPERIMENTAL: scatter faint characters from the device's alphabet over the paper margins of the HTML facsimile, never in the text; composes with --digital, which films, copies or tears the noise along with the page"
       (set! ascii? #t)]
      [("--tei") "also write a TEI P5 encoding" (set! tei? #t)]
@@ -564,6 +587,7 @@
                        #:out out-dir #:fmt-name fmt-name #:paper-name sheet-name
                        #:face face #:font-file font-file #:fit fit
                        #:digital digital #:device device #:ascii? ascii?
+                       #:deck? deck?
                        #:compositors comps
                        #:order order #:kind kind #:seed seed #:copies copies
                        #:case-scale case-scale #:cast-off cast-off

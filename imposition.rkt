@@ -367,7 +367,7 @@
 ;; miscast-off gathering falls where the prose is.
 (define (cast-off units measure lines-per-page g [accuracy 0.93])
   ;; How reliably each kind of copy can be measured out beforehand.
-  (define slip (hash 'verse 0.06 'heading 0.30 'stage 0.45 'prose 1.0))
+  (define slip (hash 'verse 0.06 'heading 0.30 'stage 0.45 'prose 1.0 'pagebreak 0.0))
 
   (define (estimate u)
     (define kind (copy-unit-kind u))
@@ -383,6 +383,7 @@
       ;; between two stages rather than by anything in the copy.
       [(eq? kind 'blank) (if (equal? (copy-unit-speaker u) EDITORIAL) 0 1)]
       [(eq? kind 'prefix) 0]
+      [(eq? kind 'pagebreak) 0]
       [else
        (define text (copy-unit-text u))
        (define w (+ (width-of-word (string-replace text " " ""))
@@ -454,6 +455,20 @@
                     (cons (cast-off-segment (length segments)
                                             (reverse current) used "")
                           segments)))]
+      ;; The copy calls for a new page. Whatever is on this one is the page,
+      ;; short or not -- the one instruction the casting off cannot misjudge
+      ;; -- and the mark rides at the head of the next page's copy so that the
+      ;; page can record that it opened on the copy's word. Two marks with
+      ;; nothing between them are one mark: no blank leaf is manufactured.
+      [(eq? (copy-unit-kind (car us)) 'pagebreak)
+       (define u (car us))
+       (define real (filter (lambda (x) (not (eq? (copy-unit-kind x) 'pagebreak)))
+                            current))
+       (loop (cdr us) (list u) 0
+             (if (null? real)
+                 segments
+                 (cons (cast-off-segment (length segments) (reverse current) used "")
+                       segments)))]
       [else
        (define u (car us))
        (define est0 (estimate u))
