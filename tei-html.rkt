@@ -409,6 +409,11 @@
           [else (values "" "")]))
   (define n-lines
     (for/fold ([m 0]) ([c (in-list cols)]) (max m (length (find-all c 'lb)))))
+  ;; A page is blank when nothing on it is type. Lines of white are lines, and
+  ;; the casting off now declines to make a page of them, but a file may still
+  ;; hold one -- a padding leaf given a running title, a spun-out remainder --
+  ;; and a leaf with no words is a blank leaf whatever furniture it wears.
+  (define n-words (length (find-all page 'w)))
   (define head (let ([f (fw-of page "head")]) (if f (esc (text-of f)) "")))
   (define sig-fw (let ([f (fw-of page "sig")]) (if f (esc (text-of f)) "")))
   (define catch (let ([f (fw-of page "catch")]) (if f (esc (text-of f)) "")))
@@ -488,7 +493,7 @@
           ;; text runs out partway through its last one ends in blank leaves.
           ;; That is a fact about folding paper, not a failure, and saying so
           ;; keeps it from looking like one.
-          (string-append (if (zero? n-lines) " blankleaf" "")
+          (string-append (if (or (zero? n-lines) (zero? n-words)) " blankleaf" "")
                          (if prelim? " prelim" "")
                          ;; The spine is on a recto's left and a verso's right,
                          ;; so which margin is the narrow one changes sides.

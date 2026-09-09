@@ -640,10 +640,18 @@
      ;; Where the count will not centre -- a single leaf, or an odd number --
      ;; they are cut from the tail instead and come off disjunct, which is the
      ;; case Bowers proved from the watermarks of Sandys's Ovid.
+     ;; The cut has to come out of the white. The white leaves are the last
+     ;; ones -- the text runs out and the rest of the sheet is blank behind it
+     ;; -- so the centre pair is only there to be taken when the white reaches
+     ;; back that far. With exactly as much white as front matter this cut the
+     ;; centre leaves while the text still stood on them: a deck lost its last
+     ;; two slides to leaves that were bound in front as its contents.
+     (define first-white (add1 (- total white-leaves)))
      (define centred?
        (and (even? n-front-leaves)
             (even? (- total n-front-leaves))
-            (<= n-front-leaves (- total 2))))
+            (<= n-front-leaves (- total 2))
+            (>= (add1 (quotient (- total n-front-leaves) 2)) first-white)))
      (define first-cut
        (if centred?
            (add1 (quotient (- total n-front-leaves) 2))

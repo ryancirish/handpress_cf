@@ -447,14 +447,22 @@
                                      [text (string-join rest " ")])))]
            [else (take (cdr rest) (cons (car rest) head) l* n*)])])))
 
+  ;; Whether a run of units would put any type on a page. White lines and
+  ;; the copy's page marks take room but set nothing, and a page of them is
+  ;; not a page anyone casts off: it is the white at the foot of the page
+  ;; before, or a blank leaf the gathering supplies for itself.
+  (define (sets-type? units)
+    (for/or ([x (in-list units)])
+      (not (memq (copy-unit-kind x) '(blank pagebreak)))))
+
   (let loop ([us units] [current '()] [used 0] [segments '()])
     (cond
       [(null? us)
-       (reverse (if (null? current)
-                    segments
+       (reverse (if (sets-type? current)
                     (cons (cast-off-segment (length segments)
                                             (reverse current) used "")
-                          segments)))]
+                          segments)
+                    segments))]
       ;; The copy calls for a new page. Whatever is on this one is the page,
       ;; short or not -- the one instruction the casting off cannot misjudge
       ;; -- and the mark rides at the head of the next page's copy so that the
@@ -462,13 +470,11 @@
       ;; nothing between them are one mark: no blank leaf is manufactured.
       [(eq? (copy-unit-kind (car us)) 'pagebreak)
        (define u (car us))
-       (define real (filter (lambda (x) (not (eq? (copy-unit-kind x) 'pagebreak)))
-                            current))
        (loop (cdr us) (list u) 0
-             (if (null? real)
-                 segments
+             (if (sets-type? current)
                  (cons (cast-off-segment (length segments) (reverse current) used "")
-                       segments)))]
+                       segments)
+                 segments))]
       [else
        (define u (car us))
        (define est0 (estimate u))

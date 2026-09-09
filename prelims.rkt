@@ -193,7 +193,10 @@
          (and m (cons (string->symbol (cadr m)) (caddr m))))))
 
 ;; Strip the markers, and say which units each declaration covers: a declared
-;; heading owns everything down to the next heading.
+;; heading owns everything down to the next heading -- or down to a call for
+;; a new page, which ends what the declaration owns and is itself owned by
+;; whatever follows it, the next heading or the text. A deck's contents end
+;; where its first slide's page begins, and the page has to know it began.
 (define (read-declarations units)
   (define out (make-hash))
   (let loop ([us units] [current #f])
@@ -205,6 +208,7 @@
        (cond
          [d (hash-set! out (copy-unit-index u) (car d))
             (loop (cdr us) (car d))]
+         [(eq? (copy-unit-kind u) 'pagebreak) (loop (cdr us) #f)]
          [(eq? (copy-unit-kind u) 'heading) (loop (cdr us) #f)]
          [current (hash-set! out (copy-unit-index u) current)
                   (loop (cdr us) current)]
@@ -341,6 +345,23 @@
           (if cur
               (loop (cdr us) blocks (add-unit cur u 0) (add1 taken) total seen)
               (loop (cdr us) blocks cur taken total seen))]
+
+         ;; A call for a new page opens what follows it and never trails
+         ;; what came before. Where the text begins after it, the text
+         ;; begins AT it, so its first page can say it opened on the copy's
+         ;; word; between two preliminary blocks the boundary is a boundary
+         ;; already and the mark has nothing to add.
+         [(eq? (copy-unit-kind u) 'pagebreak)
+          (define nxt (for/first ([x (in-list (cdr us))]
+                                  #:unless (eq? (copy-unit-kind x) 'blank))
+                        x))
+          (define-values (nkind _conf)
+            (if (and nxt (eq? (copy-unit-kind nxt) 'heading))
+                (heading-kind (copy-unit-text nxt))
+                (values #f #f)))
+          (if nkind
+              (loop (cdr us) (close) #f taken total seen)
+              (assemble (close) us taken ceiling #f))]
 
          [(>= taken ceiling)
           (assemble (close) us taken ceiling #f)]

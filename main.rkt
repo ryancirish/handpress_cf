@@ -227,7 +227,12 @@
                     (and m (string->number (car m)))))))))
   (define year* (or year doc-year 1600))
   (define names (map string-trim (string-split comps ",")))
-  (define cv (conventions long-s? (not modern-uv?) (not modern-uv?) #t scribal? year*))
+  ;; A deck is read across a desk, not from a lectern: whatever the house's
+  ;; habit, its s is the short one unless the operator has said otherwise
+  ;; -- there being no flag that asks for the long s, --no-long-s already
+  ;; says everything a deck wants said.
+  (define cv (conventions (and long-s? (not deck?)) (not modern-uv?) (not modern-uv?)
+                          #t scribal? year*))
   (define h (make-house #:fmt (hash-ref FORMATS fmt-name)
                         #:paper (or (paper-named sheet-name)
                                     (error 'handpress

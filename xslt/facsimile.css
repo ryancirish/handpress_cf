@@ -899,12 +899,16 @@ html[data-ascii] .typepage {
    on the paper rather than set in the measure. The renderer writes one leaf
    per plate (tei-html.rkt) and the opening pairs it with the page it faces. */
 .leaf.tipped .typepage { justify-content: center; }
-.tipped-fig { width: 100%; margin: 0; text-align: center; padding: 6% 9%;
+/* A plate is not set in the measure and owes the text block nothing: it
+   takes the leaf to a plate margin of its own, a tenth of the short side,
+   where the type page keeps the book's inner and outer margins. */
+.leaf.tipped, .leaf.tipped.verso { padding: calc(var(--leaf-w, 160) * var(--mm) / 10); }
+.tipped-fig { width: 100%; margin: 0; text-align: center; padding: 0;
               box-sizing: border-box; }
 /* Sized to the measure, not to the picture's own idea of itself: an SVG
    with only a viewBox has no intrinsic size and would draw at the browser's
    300px fallback, a postage stamp on a quarto leaf. */
-.tipped-fig img { width: 100%; height: auto; max-height: 150mm; object-fit: contain;
+.tipped-fig img { width: 100%; height: auto; max-height: 160mm; object-fit: contain;
                   filter: grayscale(1) sepia(.3) contrast(1.12);
                   mix-blend-mode: multiply; }
 .tipped-fig figcaption { margin-top: 1.2em; font-style: italic; font-size: .85em;
